@@ -1,4 +1,3 @@
-
 # assignment_manager_colab.py
 # 셀 1, 셀 2 내용을 하나의 파일로 합친 버전
 
@@ -36,6 +35,25 @@ class AssignmentManager:
         else:
             return "📅 여유 있음"
 
+    def get_dataframe(self):
+        if not self.items:
+            return pd.DataFrame(columns=["과목", "과제명", "마감일시", "상태"])
+        
+        data = []
+        for item in self.items:
+            data.append({
+                "과목": item["subject"],
+                "과제명": item["task"],
+                "마감일시": item["deadline"].strftime("%m/%d %H:%M"),
+                "상태": self.get_status(item["deadline"])
+            })
+        return pd.DataFrame(data)
+
+    def to_csv(self, filename="assignments.csv"):
+        df = self.get_dataframe()
+        df.to_csv(filename, index=False, encoding='utf-8-sig')
+        return f"✅ '{filename}'에 저장되었습니다!"
+
 manager = AssignmentManager()
 
 sub_w = widgets.Text(description="과목명")
@@ -64,17 +82,45 @@ for w in [mon_w, day_w, hour_w, min_w]:
 def refresh_table():
     with out:
         clear_output()
-        print("과제 현황 갱신")
+        df = manager.get_dataframe()
+        if df.empty:
+            print("📭 등록된 과제가 없습니다.")
+        else:
+            display(df.to_html(escape=False, index=False), raw=True)
 
 btn = widgets.Button(description="과제 등록", button_style="success")
 save_btn = widgets.Button(description="CSV 저장", button_style="warning")
 
 def on_click(b):
+    if not sub_w.value or not tsk_w.value:
+        with out:
+            clear_output()
+            print("⚠️ 과목명과 과제명을 입력하세요!")
+        return
+    
     dt = datetime(datetime.now().year, mon_w.value, day_w.value, hour_w.value, min_w.value)
     manager.add(sub_w.value, tsk_w.value, dt)
+    
+    # 입력 필드 초기화
+    sub_w.value = ""
+    tsk_w.value = ""
+    
     refresh_table()
 
+def on_save_click(b):
+    if manager.items:
+        msg = manager.to_csv()
+        with out:
+            clear_output()
+            print(msg)
+            refresh_table()
+    else:
+        with out:
+            clear_output()
+            print("⚠️ 저장할 과제가 없습니다.")
+
 btn.on_click(on_click)
+save_btn.on_click(on_save_click)
 
 left_panel = widgets.VBox([
     widgets.HTML("<h2>📥 과제 등록</h2>"),
@@ -91,3 +137,4 @@ right_panel = widgets.VBox([
 
 display(widgets.HBox([left_panel, right_panel]))
 update_selection()
+refresh_table()
